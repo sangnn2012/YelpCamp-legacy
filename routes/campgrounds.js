@@ -2,6 +2,12 @@ var express = require("express");
 var router = express.Router();
 var Campground = require("../models/campGround");
 var middleware = require("../middleware");
+var {
+    validate,
+    campgroundRules,
+    campgroundUpdateRules,
+    idParamRules
+} = require("../middleware/validators");
 
 //INDEX - show all campgrounds
 router.get("/", function(req, res){
@@ -21,11 +27,11 @@ router.get("/new", middleware.isLoggedIn, function(req, res){
 });
 
 //CREATE - adds new campgrounds to database
-router.post("/", middleware.isLoggedIn, function(req, res){
+router.post("/", middleware.isLoggedIn, campgroundRules, validate, function(req, res){
     //get data from form
     var name = req.body.name;
     var image = req.body.image;
-    var description = req.body.description;   
+    var description = req.body.description;
     var price = req.body.price;
     var author = {
         id: req.user._id,
@@ -47,7 +53,7 @@ router.post("/", middleware.isLoggedIn, function(req, res){
 });
 
 //SHOW - shows more info about one campground
-router.get("/:id", function(req, res){
+router.get("/:id", idParamRules, validate, function(req, res){
     //find the campground with provided ID
     Campground.findById(req.params.id).populate("comments").exec(function(err, foundCampground){
         if(err){
@@ -61,7 +67,7 @@ router.get("/:id", function(req, res){
 });
 
 // EDIT campground route
-router.get("/:id/edit", middleware.checkCampgroundOwnership, function(req, res){
+router.get("/:id/edit", idParamRules, validate, middleware.checkCampgroundOwnership, function(req, res){
     Campground.findById(req.params.id, function(err, foundCampground){
         if(err){
             req.flash("error", "You are trying to update a campground that doesn't exist");
@@ -71,8 +77,8 @@ router.get("/:id/edit", middleware.checkCampgroundOwnership, function(req, res){
     });
 });
 
-// UPDATE campground route
-router.put("/:id", function(req, res){
+// UPDATE campground route - FIXED: Added missing ownership middleware
+router.put("/:id", idParamRules, campgroundUpdateRules, validate, middleware.checkCampgroundOwnership, function(req, res){
     // find and update the correct campground
     Campground.findByIdAndUpdate(req.params.id, req.body.campground, function(err, updatedCampground){
         if(err){
@@ -85,7 +91,7 @@ router.put("/:id", function(req, res){
 });
 
 // DESTROY campground route
-router.delete("/:id", middleware.checkCampgroundOwnership, function(req, res){
+router.delete("/:id", idParamRules, validate, middleware.checkCampgroundOwnership, function(req, res){
     Campground.findOneAndDelete(req.params.id, function(err){
         if(err){
             res.redirect("/campgrounds");

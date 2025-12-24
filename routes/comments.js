@@ -3,13 +3,19 @@ var router  = express.Router({mergeParams: true});
 var Campground = require("../models/campGround");
 var Comment = require("../models/comment");
 var middleware = require("../middleware");
+var {
+    validate,
+    commentRules,
+    idParamRules,
+    commentIdParamRules
+} = require("../middleware/validators");
 
 // ========================
 // COMMENTS ROUTES
 // ========================
 
 //new comment route
-router.get("/new", middleware.isLoggedIn, function(req, res){
+router.get("/new", middleware.isLoggedIn, idParamRules, validate, function(req, res){
     // find campground by id
     Campground.findById(req.params.id, function(err, campground){
         if(err){
@@ -21,7 +27,7 @@ router.get("/new", middleware.isLoggedIn, function(req, res){
 });
 
 //form route
-router.post("/", middleware.isLoggedIn, function(req, res){
+router.post("/", middleware.isLoggedIn, idParamRules, commentRules, validate, function(req, res){
     // lookup campground using ID
     Campground.findById(req.params.id, function(err, campground){
         if(err){
@@ -50,7 +56,7 @@ router.post("/", middleware.isLoggedIn, function(req, res){
 });
 
 // Comment edit route
-router.get("/:comment_id/edit", middleware.checkCommentOwnership, function(req, res){
+router.get("/:comment_id/edit", idParamRules, commentIdParamRules, validate, middleware.checkCommentOwnership, function(req, res){
     Comment.findById(req.params.comment_id, function(err, foundComment){
         if(err){
             res.redirect("back");
@@ -61,7 +67,7 @@ router.get("/:comment_id/edit", middleware.checkCommentOwnership, function(req, 
 });
 
 // Comment update route
-router.put("/:comment_id/", middleware.checkCommentOwnership, function(req, res){
+router.put("/:comment_id/", idParamRules, commentIdParamRules, commentRules, validate, middleware.checkCommentOwnership, function(req, res){
     Comment.findByIdAndUpdate(req.params.comment_id, req.body.comment, function(err, updatedComment){
         if(err){
             res.redirect("back");
@@ -72,7 +78,7 @@ router.put("/:comment_id/", middleware.checkCommentOwnership, function(req, res)
 });
 
 // Comment Destroy route
-router.delete("/:comment_id", middleware.checkCommentOwnership, function(req, res){
+router.delete("/:comment_id", idParamRules, commentIdParamRules, validate, middleware.checkCommentOwnership, function(req, res){
     Comment.findByIdAndRemove(req.params.comment_id, function(err){
         if(err){
             res.redirect("back");

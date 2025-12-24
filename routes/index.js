@@ -2,6 +2,7 @@ var express     = require("express");
 var router      = express.Router();
 var passport    = require("passport");
 var User        = require("../models/user");
+var { validate, registerRules } = require("../middleware/validators");
 
 //root route
 router.get("/", function(req, res){
@@ -18,7 +19,7 @@ router.get("/register", function(req, res){
 });
 
 // handle register form
-router.post("/register", function(req, res){
+router.post("/register", registerRules, validate, function(req, res){
     var newUser = new User({username: req.body.username});
     User.register(newUser, req.body.password, function(err, user){
         if(err){
@@ -38,7 +39,7 @@ router.get("/login", function(req,res){
 });
 
 //handle login form
-router.post("/login", passport.authenticate("local", 
+router.post("/login", passport.authenticate("local",
     {
         successRedirect: "/campgrounds",
         failureRedirect: "/login"
