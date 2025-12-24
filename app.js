@@ -38,7 +38,7 @@ app.use(flash());
 
 // PASSPORT CONFIGURATION
 app.use(require("express-session")({
-    secret: "Secret page!",
+    secret: process.env.SESSION_SECRET || "development-secret-change-in-production",
     resave: false,
     saveUninitialized: false
 }));
