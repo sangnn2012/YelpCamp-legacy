@@ -1,6 +1,5 @@
 var express         = require("express"),
     app             = express(),
-    bodyParser      = require("body-parser"),
     mongoose        = require("mongoose"),
     flash           = require("connect-flash"),
     //insert passport affiliation
@@ -28,7 +27,8 @@ mongoose.connect(process.env.DATABASEURL, {
     console.log("Error: ", err.message);
 });
 
-app.use(bodyParser.urlencoded({extended: true}));
+app.use(express.urlencoded({extended: true}));
+app.use(express.json());
 app.set("view engine", "ejs");
 
 app.use(express.static(__dirname + "/public"));
