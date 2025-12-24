@@ -1,5 +1,5 @@
 var express = require("express");
-var router  = express.Router({mergeParams: true});
+var router = express.Router({ mergeParams: true });
 var Campground = require("../models/campGround");
 var Comment = require("../models/comment");
 var middleware = require("../middleware");
@@ -14,79 +14,87 @@ var {
 // COMMENTS ROUTES
 // ========================
 
-//new comment route
-router.get("/new", middleware.isLoggedIn, idParamRules, validate, function(req, res){
-    // find campground by id
-    Campground.findById(req.params.id, function(err, campground){
-        if(err){
-            console.log(err);
-        } else {
-            res.render("comments/new", {campground: campground});
+// NEW - show form to create new comment
+router.get("/new", middleware.isLoggedIn, idParamRules, validate, async function(req, res) {
+    try {
+        var campground = await Campground.findById(req.params.id);
+        if (!campground) {
+            req.flash("error", "Campground not found");
+            return res.redirect("/campgrounds");
         }
-    });
+        res.render("comments/new", { campground: campground });
+    } catch (err) {
+        console.error(err);
+        req.flash("error", "Error loading campground");
+        res.redirect("/campgrounds");
+    }
 });
 
-//form route
-router.post("/", middleware.isLoggedIn, idParamRules, commentRules, validate, function(req, res){
-    // lookup campground using ID
-    Campground.findById(req.params.id, function(err, campground){
-        if(err){
-            console.log(err);
-            res.redirect("/campgrounds");
-        } else {
-            Comment.create(req.body.comment, function(err, comment){
-                if(err){
-                    req.flash("error", "Something went wrong");
-                    console.log(err);
-                } else {
-                    //add username and id to comment
-                    comment.author.id = req.user._id;
-                    comment.author.username = req.user.username;
-                    //save comment
-                    comment.save();
-                    campground.comments.push(comment);
-                    campground.save();
-                    console.log(comment);
-                    req.flash("success", "Successfully added comment");
-                    res.redirect("/campgrounds/" + campground._id);
-                }
-            });
+// CREATE - add new comment
+router.post("/", middleware.isLoggedIn, idParamRules, commentRules, validate, async function(req, res) {
+    try {
+        var campground = await Campground.findById(req.params.id);
+        if (!campground) {
+            req.flash("error", "Campground not found");
+            return res.redirect("/campgrounds");
         }
-    });
+
+        var comment = await Comment.create(req.body.comment);
+        comment.author.id = req.user._id;
+        comment.author.username = req.user.username;
+        await comment.save();
+
+        campground.comments.push(comment);
+        await campground.save();
+
+        req.flash("success", "Successfully added comment");
+        res.redirect("/campgrounds/" + campground._id);
+    } catch (err) {
+        console.error(err);
+        req.flash("error", "Error creating comment");
+        res.redirect("/campgrounds");
+    }
 });
 
-// Comment edit route
-router.get("/:comment_id/edit", idParamRules, commentIdParamRules, validate, middleware.checkCommentOwnership, function(req, res){
-    Comment.findById(req.params.comment_id, function(err, foundComment){
-        if(err){
-            res.redirect("back");
-        } else {
-            res.render("comments/edit", {campground_id: req.params.id, comment: foundComment});
+// EDIT - show edit form for comment
+router.get("/:comment_id/edit", idParamRules, commentIdParamRules, validate, middleware.checkCommentOwnership, async function(req, res) {
+    try {
+        var foundComment = await Comment.findById(req.params.comment_id);
+        if (!foundComment) {
+            req.flash("error", "Comment not found");
+            return res.redirect("back");
         }
-    });
+        res.render("comments/edit", { campground_id: req.params.id, comment: foundComment });
+    } catch (err) {
+        console.error(err);
+        req.flash("error", "Error loading comment");
+        res.redirect("back");
+    }
 });
 
-// Comment update route
-router.put("/:comment_id/", idParamRules, commentIdParamRules, commentRules, validate, middleware.checkCommentOwnership, function(req, res){
-    Comment.findByIdAndUpdate(req.params.comment_id, req.body.comment, function(err, updatedComment){
-        if(err){
-            res.redirect("back");
-        } else {
-            res.redirect("/campgrounds/" + req.params.id);
-        }
-    });
+// UPDATE - update comment
+router.put("/:comment_id/", idParamRules, commentIdParamRules, commentRules, validate, middleware.checkCommentOwnership, async function(req, res) {
+    try {
+        await Comment.findByIdAndUpdate(req.params.comment_id, req.body.comment);
+        res.redirect("/campgrounds/" + req.params.id);
+    } catch (err) {
+        console.error(err);
+        req.flash("error", "Error updating comment");
+        res.redirect("back");
+    }
 });
 
-// Comment Destroy route
-router.delete("/:comment_id", idParamRules, commentIdParamRules, validate, middleware.checkCommentOwnership, function(req, res){
-    Comment.findByIdAndRemove(req.params.comment_id, function(err){
-        if(err){
-            res.redirect("back");
-        } else {
-            req.flash("success", "Comment deleted");
-            res.redirect("/campgrounds/" + req.params.id);
-        }
-    });
+// DESTROY - delete comment
+router.delete("/:comment_id", idParamRules, commentIdParamRules, validate, middleware.checkCommentOwnership, async function(req, res) {
+    try {
+        await Comment.findByIdAndDelete(req.params.comment_id);
+        req.flash("success", "Comment deleted");
+        res.redirect("/campgrounds/" + req.params.id);
+    } catch (err) {
+        console.error(err);
+        req.flash("error", "Error deleting comment");
+        res.redirect("back");
+    }
 });
 
 module.exports = router;

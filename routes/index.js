@@ -1,11 +1,11 @@
-var express     = require("express");
-var router      = express.Router();
-var passport    = require("passport");
-var User        = require("../models/user");
+var express = require("express");
+var router = express.Router();
+var passport = require("passport");
+var User = require("../models/user");
 var { validate, registerRules } = require("../middleware/validators");
 
-//root route
-router.get("/", function(req, res){
+// Root route
+router.get("/", function(req, res) {
     res.render("landing");
 });
 
@@ -13,44 +13,48 @@ router.get("/", function(req, res){
 // Auth routes
 // ===============
 
-// show register form
-router.get("/register", function(req, res){
+// Show register form
+router.get("/register", function(req, res) {
     res.render("register");
 });
 
-// handle register form
-router.post("/register", registerRules, validate, function(req, res){
-    var newUser = new User({username: req.body.username});
-    User.register(newUser, req.body.password, function(err, user){
-        if(err){
-            req.flash("error", err.message);
-            return res.render("register");
-        }
-        passport.authenticate("local")(req, res, function(){
-            req.flash("success", "Welcome to YelpCamp " + user.username);
+// Handle register form
+router.post("/register", registerRules, validate, async function(req, res) {
+    try {
+        var newUser = new User({ username: req.body.username });
+        await User.register(newUser, req.body.password);
+
+        passport.authenticate("local")(req, res, function() {
+            req.flash("success", "Welcome to YelpCamp " + req.body.username);
             res.redirect("/campgrounds");
         });
-    });
+    } catch (err) {
+        req.flash("error", err.message);
+        res.redirect("/register");
+    }
 });
 
-// show login form
-router.get("/login", function(req,res){
+// Show login form
+router.get("/login", function(req, res) {
     res.render("login");
 });
 
-//handle login form
-router.post("/login", passport.authenticate("local",
-    {
-        successRedirect: "/campgrounds",
-        failureRedirect: "/login"
-    }), function(req, res){
-});
+// Handle login form
+router.post("/login", passport.authenticate("local", {
+    successRedirect: "/campgrounds",
+    failureRedirect: "/login",
+    failureFlash: true
+}), function(req, res) {});
 
-// add logout route
-router.get("/logout", function(req, res){
-    req.logout();
-    req.flash("success", "Logged you out!");
-    res.redirect("/campgrounds");
+// Logout route
+router.get("/logout", function(req, res) {
+    req.logout(function(err) {
+        if (err) {
+            console.error(err);
+        }
+        req.flash("success", "Logged you out!");
+        res.redirect("/campgrounds");
+    });
 });
 
 module.exports = router;
